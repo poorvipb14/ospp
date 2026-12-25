@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Buddy System Memory Allocation</title>
+
+    <style>
+        body {
+            font-family: Arial;
+            background: #eaf2f8;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            padding: 25px;
+            max-width: 750px;
+            margin: auto;
+            border-radius: 10px;
+        }
+
+        input, button {
+            padding: 10px;
+            margin: 8px;
+        }
+
+        button {
+            background: #2874a6;
+            color: white;
+            border: none;
+            cursor: pointer;
+            border-radius: 5px;
+        }
+
+        .block {
+            display: inline-block;
+            padding: 20px;
+            margin: 8px;
+            border-radius: 8px;
+            min-width: 100px;
+            color: white;
+        }
+
+        .free {
+            background: green;
+        }
+
+        .allocated {
+            background: crimson;
+        }
+
+        #output {
+            margin-top: 20px;
+            background: #eee;
+            padding: 15px;
+            text-align: left;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>Buddy System Memory Allocation</h1>
+
+    <h3>Total Memory: 1024 KB</h3>
+
+    <h3>Allocate Memory</h3>
+
+    <input type="text" id="pid"
+           placeholder="Process ID">
+
+    <input type="number" id="size"
+           placeholder="Memory Size (KB)">
+
+    <br>
+
+    <button onclick="allocate()">Allocate</button>
+
+    <h3>Deallocate Memory</h3>
+
+    <input type="text" id="remove"
+           placeholder="Process ID">
+
+    <button onclick="deallocate()">Deallocate</button>
+
+    <button onclick="reset()">Reset</button>
+
+    <h3>Memory Blocks</h3>
+
+    <div id="memory"></div>
+
+    <h3>Operation Details</h3>
+
+    <div id="output">Memory is initially free.</div>
+
+</div>
+
+<script>
+
+let blocks = [
+    {start: 0, size: 1024, pid: null}
+];
+
+function allocate() {
+
+    let pid = document.getElementById("pid").value.trim();
+    let request = Number(document.getElementById("size").value);
+
+    if (!pid || !Number.isInteger(request) ||
+        request <= 0 || request > 1024) {
+        alert("Enter valid process ID and memory size");
+        return;
+    }
+
+    if (blocks.some(b => b.pid === pid)) {
+        alert("Process ID already exists");
+        return;
+    }
+
+    let required = 1;
+
+    while (required < request) {
+        required *= 2;
+    }
+
+    let index = blocks.findIndex(
+        b => b.pid === null && b.size >= required
+    );
+
+    if (index === -1) {
+        log("Not enough continuous memory available");
+        return;
+    }
+
+    let block = blocks[index];
+
+    while (block.size > required) {
+
+        block.size /= 2;
+
+        blocks.push({
+            start: block.start + block.size,
+            size: block.size,
+            pid: null
+        });
+
+        log("Block split into " + block.size + " KB");
+    }
+
+    block.pid = pid;
+
+    log(pid + " allocated " + required + " KB");
+
+    document.getElementById("pid").value = "";
+    document.getElementById("size").value = "";
+
+    display();
+}
+
+function deallocate() {
+
+    let pid = document.getElementById("remove").value.trim();
+
+    let block = blocks.find(b => b.pid === pid);
+
+    if (!block) {
+        alert("Process not found");
+        return;
+    }
+
+    block.pid = null;
+
+    log(pid + " memory released");
+
+    merge();
+
+    document.getElementById("remove").value = "";
+
+    display();
+}
+
+function merge() {
+
+    let changed = true;
+
+    while (changed) {
+
+        changed = false;
+
+        for (let i = 0; i < blocks.length; i++) {
+
+            let a = blocks[i];
+
+            if (a.pid !== null) continue;
+
+            let buddyStart = a.start ^ a.size;
+
+            let j = blocks.findIndex(b =>
+                b.start === buddyStart &&
+                b.size === a.size &&
+                b.pid === null
+            );
+
+            if (j !== -1) {
+
+                let b = blocks[j];
+
+                blocks = blocks.filter(
+                    x => x !== a && x !== b
+                );
+
+                blocks.push({
+                    start: Math.min(a.start, b.start),
+                    size: a.size * 2,
+                    pid: null
+                });
+
+                log("Merged into " + a.size * 2 + " KB");
+
+                changed = true;
+                break;
+            }
+        }
+    }
+}
+
+function reset() {
+
+    blocks = [
+        {start: 0, size: 1024, pid: null}
+    ];
+
+    document.getElementById("output").innerHTML =
+        "Memory reset successfully";
+
+    display();
+}
+
+function log(message) {
+
+    document.getElementById("output").innerHTML =
+        message + "<br>" +
+        document.getElementById("output").innerHTML;
+}
+
+function display() {
+
+    let area = document.getElementById("memory");
+
+    area.innerHTML = "";
+
+    blocks.sort((a, b) => a.start - b.start);
+
+    blocks.forEach(b => {
+
+        let div = document.createElement("div");
+
+        div.className = "block " +
+            (b.pid ? "allocated" : "free");
+
+        div.innerHTML =
+            b.size + " KB<br>" +
+            (b.pid || "Free");
+
+        area.appendChild(div);
+    });
+}
+
+display();
+
+</script>
+
+</body>
+</html>
